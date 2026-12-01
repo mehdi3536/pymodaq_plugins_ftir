@@ -16,6 +16,12 @@ from pymodaq.extensions.utils import CustomExt
 from pymodaq.dashboard import DashBoard
 from pymodaq_utils.logger import set_logger, get_module_name
 
+# NOUVEAU : import de ta fonction depuis input_parameter.py
+try:
+    from pymodaq_plugins_ftir.extensions.input_parameter import calcul_parametres
+except ImportError:
+    from input_parameter import calcul_parametres
+
 logger = set_logger(get_module_name(__file__))
 
 
@@ -39,6 +45,7 @@ class FTIRExtension(CustomExt):
     def __init__(self, dockarea, dashboard):
         super().__init__(dockarea, dashboard)
         self.setup_ui()
+        self.compute_parameters()
 
     def setup_docks_and_widgets(self):
         '''
@@ -91,12 +98,6 @@ class FTIRExtension(CustomExt):
         self.connect_action('acquire', self.acquire)
         logger.debug('connecting done')
 
-    def quit_fun(self):
-        self.mainwindow.close()
-
-    def acquire(self, state: bool):
-        logger.debug(f'Bouton Acquérir cliqué : état = {state}')
-
     def value_changed(self, param):
         '''
         subclass method from CustomExt
@@ -105,25 +106,35 @@ class FTIRExtension(CustomExt):
         if param.name() in ['l_min', 'l_max', 'dl', 't_acq', 'nq']:
             self.compute_parameters()
 
+    # NOUVEAU : appelle ta fonction calcul_parametres avec conversions d'unités
     def compute_parameters(self):
-        # 1. Lecture des 5 entrées utilisateur depuis self.settings
-        l_min = self.settings.child('entrees', 'l_min').value()
-        l_max = self.settings.child('entrees', 'l_max').value()
-        dl = self.settings.child('entrees', 'dl').value()
+        l_min = self.settings.child('entrees', 'l_min').value() * 1e-9
+        l_max = self.settings.child('entrees', 'l_max').value() * 1e-9
+        dl = self.settings.child('entrees', 'dl').value() * 1e-9
         t_acq = self.settings.child('entrees', 't_acq').value()
         nq = self.settings.child('entrees', 'nq').value()
 
-        # 2. Calculs physiques (à relier à input_parameter.py si déjà écrit)
-        delta_x = (l_max ** 2 / dl) * 1e-6  # Course / OPD en mm
-        vitesse = delta_x / t_acq  # Vitesse en mm/s
-        fe = nq * (2 * vitesse) / (l_min * 1e-6)  # Fréquence d'échantillonnage en Hz
-        n_pts = int(fe * t_acq)  # Nombre total de points
+        try:
+            delta_x, v, t_acq_corr, fe, n_pts = calcul_parametres(l_min, l_max, dl, t_acq, nq)
+        except ValueError as err:
+            logger.warning(str(err))
+            return
 
-        # 3. Écriture des résultats dans les cases grises
-        self.settings.child('calculs', 'delta_x').setValue(round(delta_x, 4))
-        self.settings.child('calculs', 'vitesse').setValue(round(vitesse, 4))
+        if abs(t_acq_corr - t_acq) > 1e-6:
+            self.settings.child('entrees', 't_acq').setValue(round(t_acq_corr, 4))
+
+        self.settings.child('calculs', 'delta_x').setValue(round(delta_x * 1e3, 4))
+        self.settings.child('calculs', 'vitesse').setValue(round(v * 1e3, 4))
         self.settings.child('calculs', 'fe').setValue(round(fe, 2))
-        self.settings.child('calculs', 'n_pts').setValue(n_pts)
+        self.settings.child('calculs', 'n_pts').setValue(int(round(n_pts)))
+
+    def quit_fun(self):
+        self.mainwindow.close()
+
+    def acquire(self, state: bool):
+        logger.debug(f'Bouton Acquérir cliqué : état = {state}')
+
+
 def main():
     app = mkQApp('FTIR')
 
