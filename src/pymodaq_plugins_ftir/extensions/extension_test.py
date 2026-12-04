@@ -276,7 +276,7 @@ class FTIRExtension(CustomExt):
         logger.info('Scan FTIR et calcul du spectre terminés.')
 
     def quit_fun(self):
-        self.mainwindow.close()
+        self.mainwindow.close() ""
 
 
 def main():
