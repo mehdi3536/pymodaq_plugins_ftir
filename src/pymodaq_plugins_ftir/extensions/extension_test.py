@@ -6,7 +6,7 @@ Created the 27/11/2026
 @author: Mehdi Danhiez and Jules Cochin
 
 Dashboard Extension
-
+""
 """
 import sys
 import numpy as np
