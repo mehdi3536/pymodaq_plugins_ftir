@@ -12,14 +12,18 @@ import numpy as np
 from pymodaq_data import Q_, ureg
 
 from pymodaq_plugins_ftir.hardware.twins.calibration_factory import CalibrationFactory
+from pymodaq_plugins_ftir.hardware.twins.materials import ALPHA_BBO
 
 
 # Constantes matérielles avec leurs unités
-DELTA_N = 0.118          # Biréfringence approximative de l'α-BBO (sans unité)
 ALPHA = Q_(15, 'deg')    # Angle au sommet du prisme (wedge)
 D_MAX = Q_(25, 'mm')     # Course maximale de la platine / du wedge
 V_MAX = Q_(20, 'mm/s')   # Vitesse maximale de la platine SmarAct
 FE_MAX = Q_(100, 'kHz')  # Fréquence d'échantillonnage max de la carte MCC 128
+
+# # Facteur 2.0 : compense l'élargissement de la fenêtre de Hann (en |FFT|)
+# Pour que delta_lambda corresponde à la FWHM mesurée.
+HANN_FWHM_FACTOR = 2.0
 
 
 def calcul_parametres(lambda_min, lambda_max, delta_lambda, T_acq, n_q):
@@ -36,7 +40,8 @@ def calcul_parametres(lambda_min, lambda_max, delta_lambda, T_acq, n_q):
         raise ValueError("Critère de Shannon non respecté : il faut n_q >= 2.")
 
     lambda_0 = (lambda_min + lambda_max) / 2
-    delta_x = ((lambda_0**2 / delta_lambda) / (DELTA_N * np.tan(ALPHA))).to('mm')
+    delta_n_0 = float(ALPHA_BBO.delta_n(lambda_0.to('nm').magnitude))
+    delta_x = (HANN_FWHM_FACTOR * (lambda_0**2 / delta_lambda) / (delta_n_0 * np.tan(ALPHA))).to('mm')
 
     if delta_x > D_MAX:
         raise ValueError(f"Course {delta_x:.2f~} > max {D_MAX:~} "
@@ -47,10 +52,11 @@ def calcul_parametres(lambda_min, lambda_max, delta_lambda, T_acq, n_q):
         v = V_MAX
         T_acq = (delta_x / v).to('s')
 
-
-    fe = (n_q * DELTA_N * np.tan(ALPHA) * v / lambda_min).to('Hz')
+    # Biréfringence maximale sur la bande [lambda_min, lambda_max] (dispersion normale : max à lambda_min)
+    delta_n_max = float(ALPHA_BBO.delta_n(lambda_min.to('nm').magnitude))
+    fe = (n_q * delta_n_max * np.tan(ALPHA) * v / lambda_min).to('Hz')
     if fe > FE_MAX:
-        raise ValueError(f"fe ({fe:.1f}) dépasse la limite de la carte ({FE_MAX}).")
+        raise ValueError(f"fe ({fe:.1f~}) dépasse la limite de la carte ({FE_MAX:~}).")
     N = int(np.ceil((T_acq * fe).to('dimensionless').magnitude))
 
     return delta_x, v, T_acq, fe, N
@@ -70,4 +76,3 @@ def calcul_spectre(signal, fe, v, lambda_min, lambda_max, calibration_name='Sell
     wl_nm, spectre = cal.spectrum(thickness_nm, signal, wavelength_nm=wl_grid)
 
     return wl_nm * ureg.nm, spectre
-
