@@ -55,8 +55,7 @@ def calculate_parameters(lambda_min : Q_, lambda_max : Q_, delta_lambda : Q_, T_
     delta_x = ((lambda_0**2 / delta_lambda) / (delta_n_0 * np.tan(ALPHA))).to('mm')
 
     if delta_x > D_MAX:
-        raise ValueError(f"Course {delta_x:.2f~} > max {D_MAX:~} "
-            "(résolution spectrale trop petite ou fenêtre spectrale trop grande).")
+        raise ValueError("Course trop grande (résolution spectrale trop petite ou fenêtre spectrale trop grande).")
 
     v = (delta_x / T_acq).to('mm/s')
     if v > V_MAX:
@@ -67,7 +66,7 @@ def calculate_parameters(lambda_min : Q_, lambda_max : Q_, delta_lambda : Q_, T_
     delta_n_max = ALPHA_BBO.delta_n(lambda_min.to('nm').magnitude)
     fe = (n_q * delta_n_max * np.tan(ALPHA) * v / lambda_min).to('Hz')
     if fe > FE_MAX:
-        raise ValueError(f"fe ({fe:.1f~}) dépasse la limite de la carte ({FE_MAX:~}).")
+        raise ValueError("fe dépasse la limite de la carte fe_max.")
     N = int(np.ceil((T_acq * fe).to('dimensionless').magnitude))
 
     return delta_x, v, T_acq, fe, N
