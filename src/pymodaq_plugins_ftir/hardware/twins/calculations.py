@@ -13,12 +13,13 @@ from pymodaq_data import Q_, ureg
 
 from pymodaq_plugins_ftir.hardware.twins.calibration_factory import CalibrationFactory
 from pymodaq_plugins_ftir.hardware.twins.materials import ALPHA_BBO
+from pymodaq_plugins_ftir.utils import get_config
 
 # Hardware constants with units
-ALPHA = Q_(15, 'deg')    # Apex angle of the prism (wedge)
-D_MAX = Q_(25, 'mm')     # Maximum travel range of the stage / wedge
-V_MAX = Q_(20, 'mm/s')   # Maximum velocity of the SmarAct stage
-FE_MAX = Q_(100, 'kHz')  # Maximum sampling rate of the MCC 128 card
+ALPHA = Q_(get_config('hardware', 'alpha_deg'), 'deg')
+D_MAX = Q_(get_config('hardware', 'd_max_mm'), 'mm')
+V_MAX = Q_(get_config('hardware', 'v_max_mm_s'), 'mm/s')
+FE_MAX = Q_(get_config('hardware', 'fe_max_khz'), 'kHz')
 
 # Compute (delta_x, v, T_acq, fe, N) from the 5 user input parameters.
 def calculate_parameters(lambda_min : Q_, lambda_max : Q_, delta_lambda : Q_, T_acq : Q_, n_q : int )-> tuple:

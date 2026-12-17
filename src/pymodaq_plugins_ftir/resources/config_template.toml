@@ -1,6 +1,25 @@
 title = 'Configuration file of the pymodaq_plugins_ftir package (TWINS Fourier transform spectrometer)'
 
-# --- simulation of the setup (plugins FTIRStageSim, FTIRCardSim), see hardware/twins/simulator.py ---
+#  FTIR Spectrometer extension (extensions/TwinFTIR.py) ---
+[extension]
+    l_min_nm = 400.0
+    l_max_nm = 800.0
+    dl_nm = 5.0
+    t_acq_s = 3.0
+    nq = 10
+    start_position_mm = -2.2
+    stage_min_mm = -20.5
+    stage_max_mm = 20.5
+    calibration = 'Sellmeier'
+
+#  Hardware limits and prism geometry (hardware/twins/calculations.py) ---
+[hardware]
+    alpha_deg = 15.0    # Apex angle of the prism (wedge)
+    d_max_mm = 25.0     # Maximum travel range of the stage / wedge
+    v_max_mm_s = 20.0   # Maximum velocity of the SmarAct stage
+    fe_max_khz = 100.0  # Maximum sampling rate of the MCC 128 card
+
+#  simulation of the setup (plugins FTIRStageSim, FTIRCardSim), see hardware/twins/simulator.py ---
 # Positions in µm, wavelengths in nm, voltages in V. Wedges of the CEMES setup: 15°, 25 mm.
 [simulation]
 

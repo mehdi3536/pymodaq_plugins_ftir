@@ -35,6 +35,17 @@ def q_from_param(param: Parameter) -> Q_:
     return Q_(param.value(), param.opts.get('suffix') or '')
 
 
+def param_from_q(param: Parameter, quantity: Q_) -> None:
+    """Set the value of a numeric parameter from a pint Quantity, converted to its ``suffix`` unit (or setting ``suffix`` if absent)"""
+    unit = param.opts.get('suffix')
+    if unit:
+        param.setValue(quantity.to(unit).magnitude)
+    else:
+        if not quantity.dimensionless:
+            param.setOpts(suffix=f'{quantity.units:~P}')
+        param.setValue(quantity.magnitude)
+
+
 def config_quantity(*keys, stored: str = 'µm', unit: str, default=None) -> Q_:
     """Quantity, in ``unit``, of a value of the configuration that is written in the unit ``stored``"""
     return Q_(get_config(*keys, default=default), stored).to(unit)
