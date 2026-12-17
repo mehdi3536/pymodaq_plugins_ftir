@@ -117,9 +117,6 @@ class FTIRExtension(CustomExt):
 
         stage_min = Q_(get_config('extension', 'stage_min_mm'), 'mm')
         stage_max = Q_(get_config('extension', 'stage_max_mm'), 'mm')
-        if self.start_pos < stage_min or self.stop_pos > stage_max:
-            raise ValueError(f'Scan [{self.start_pos:.3f~}, {self.stop_pos:.3f~}] out of stage bounds '
-                             f'[{stage_min:.3f~}, {stage_max:.3f~}].')
 
         self.param_from_q(self.T_acq, 'entries', 't_acq')
         self.param_from_q(self.delta_x, 'calculated', 'delta_x')
