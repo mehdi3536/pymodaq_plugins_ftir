@@ -62,3 +62,18 @@ The `FTIR TWINS Spectrometer` extension drives two DashBoard control modules who
 3. **Launch the FTIR extension**: once the experiment is loaded, go to the extension dropdown in the top-right of the DashBoard toolbar (displaying **`Scanner`** by default), select **`FTIR TWINS Spectrometer`**, and click the **arrow button** next to it (or use the top menu bar: **Extensions → FTIR TWINS Spectrometer**).
 4. **Set scan parameters**: in the **FTIR Parameters** panel on the left, adjust your spectral inputs (`Lambda min`, `Lambda max`, `Resolution dLambda`, `Acquisition time`, `Oversampling n_q`, `Start position`, `FFT calibration`). The calculated physical scan parameters (`Delta_x`, `v`, `fs`, `N`) update automatically below.
 5. **Start acquisition**: click **Grab** (play icon) in the toolbar. The `stage` actuator moves to `Start position` and scans continuously while `card` acquires the time-domain interferogram $I(t)$ (displayed top-right), after which the calibrated wavelength spectrum $I(\lambda)$ is computed and displayed (bottom-right).
+
+---
+
+## 5. Troubleshooting (Common Startup Errors)
+
+- **`AttributeError: 'FTIRExtension' object has no attribute 'q_from_param'` (or `'param_from_q'`)**:
+  Your `pymodaq` / `pymodaq_gui` installation is too old (`q_from_param` requires `pymodaq_gui >= 5.3.13`, tested with `5.3.16`). Run:
+  ```bash
+  pip install --upgrade pymodaq pymodaq_gui pymodaq_data pymodaq_utils
+  pip install -e .
+  ```
+- **Parameter initialization fails (`None` values) or uses outdated defaults after a `git pull`**:
+  PyMoDAQ creates a local copy named `config_ftir.toml` on first run (typically in `C:\ProgramData\.pymodaq\config\` on Windows or `~/.pymodaq/config/` on Linux/macOS). Delete that local `config_ftir.toml` file so PyMoDAQ regenerates it cleanly from `resources/config_template.toml`.
+- **`FTIR TWINS Spectrometer` does not appear in the DashBoard extension list**:
+  Make sure you ran `pip install -e .` from the root of this repository inside the same Python environment used to launch `dashboard`.
