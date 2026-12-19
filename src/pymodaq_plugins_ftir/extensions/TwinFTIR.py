@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
 """DashBoard extension for the TWINS FTIR spectrometer (Mehdi Danhiez & Jules Cochin)."""
 
-import sys
 from qtpy import QtWidgets
 from pymodaq_gui import utils as gutils
-from pymodaq_gui.qt_utils import mkQApp
 from pymodaq_gui.plotting.data_viewers.viewer1D import Viewer1D
 from pymodaq_gui.utils.status_palette import Status
 from pymodaq_data import Q_
@@ -22,6 +20,12 @@ EXTENSION_NAME = 'FTIR TWINS Spectrometer'
 CLASS_NAME = 'FTIRExtension'
 
 class FTIRExtension(CustomExt):
+    """DashBoard extension driving the TWINS FTIR continuous-scan acquisition and FFT spectrum calculation.
+
+    Expects a DashBoard Experiment defining an actuator named ``stage`` and a 1D detector named ``card``
+    (configurable in ``config_ftir.toml``; see ``docs/USER_GUIDE.md``).
+    Tested with PyMoDAQ 5.3.16 and Python 3.12 on Windows against ``FTIRStageSim`` and ``FTIRCardSim``.
+    """
     params = [
         {'title': 'User Inputs', 'name': 'entries', 'type': 'group', 'children': [
             {'title': 'Lambda min', 'name': 'l_min', 'type': 'float',
@@ -66,8 +70,6 @@ class FTIRExtension(CustomExt):
         dock_settings = gutils.Dock('FTIR Parameters', size=(350, 350))
         self.dockarea.addDock(dock_settings, 'left')
         dock_settings.addWidget(self.settings_tree)
-        self.tree.addParameters(self.modules_manager.settings.child('actuators'))
-        self.tree.addParameters(self.modules_manager.settings.child('detectors'))
 
         dock_interf = gutils.Dock('Interferogram I(t)', size=(600, 300))
         self.dockarea.addDock(dock_interf, 'right')
@@ -117,6 +119,8 @@ class FTIRExtension(CustomExt):
 
         stage_min = Q_(get_config('extension', 'stage_min_mm'), 'mm')
         stage_max = Q_(get_config('extension', 'stage_max_mm'), 'mm')
+        if self.start_pos < stage_min or self.stop_pos > stage_max:
+            raise ValueError('Positions du scan hors des limites de la platine.')
 
         self.param_from_q(self.T_acq, 'entries', 't_acq')
         self.param_from_q(self.delta_x, 'calculated', 'delta_x')
@@ -129,13 +133,15 @@ class FTIRExtension(CustomExt):
     def _abort_scan(self, message, state=Status.IDLE):
         self.set_action_checked('grab', False)
         mm = self.modules_manager
-        if len(mm.selected_actuators_name) == 1:
-            mm.get_mod_from_name(mm.selected_actuators_name[0], ModuleType.Actuator).stop_motion()
-        if len(mm.selected_detectors_name) == 1:
-            mm.get_mod_from_name(mm.selected_detectors_name[0], ModuleType.Detector).stop_grab()
+        stage = mm.get_mod_from_name(get_config('extension', 'stage_name'), ModuleType.Actuator)
+        card = mm.get_mod_from_name(get_config('extension', 'card_name'), ModuleType.Detector)
+        if stage:
+            stage.stop_motion()
+        if card:
+            card.stop_grab()
         self._set_status(message, state=state)
 
-    # Configure the selected stage and acquisition card and move the stage to the scan start position.
+    # Configure the stage and acquisition card defined in config and move the stage to the scan start position.
     def grab(self, state):
         if not state:
             self._abort_scan('FTIR acquisition aborted.')
@@ -143,13 +149,15 @@ class FTIRExtension(CustomExt):
         self.compute_parameters()
 
         mm = self.modules_manager
-        if len(mm.selected_actuators_name) != 1 or len(mm.selected_detectors_name) != 1:
-            self._abort_scan('Select exactly one actuator and one detector in the FTIR Parameters panel.',
-                             state=Status.WARNING)
+        stage_name = get_config('extension', 'stage_name')
+        card_name = get_config('extension', 'card_name')
+        stage = mm.get_mod_from_name(stage_name, ModuleType.Actuator)
+        card = mm.get_mod_from_name(card_name, ModuleType.Detector)
+        if stage is None or card is None:
+            self._abort_scan(f"Add '{stage_name}' and '{card_name}' to the DashBoard first.", state=Status.WARNING)
             return
-
-        stage = mm.get_mod_from_name(mm.selected_actuators_name[0], ModuleType.Actuator)
-        card = mm.get_mod_from_name(mm.selected_detectors_name[0], ModuleType.Detector)
+        mm.selected_actuators_name = [stage_name]
+        mm.selected_detectors_name = [card_name]
 
         stage.settings.child('actuator_settings', 'velocity').setValue(self.v.to('mm/s').magnitude)
         card.settings.child('detector_settings', 'rate').setValue(self.fs.to('Hz').magnitude)
@@ -168,7 +176,7 @@ class FTIRExtension(CustomExt):
         if not self.is_action_checked('grab'):
             return
         mm = self.modules_manager
-        stage = mm.get_mod_from_name(mm.selected_actuators_name[0], ModuleType.Actuator)
+        stage = mm.get_mod_from_name(get_config('extension', 'stage_name'), ModuleType.Actuator)
         start_mm = self.start_pos.to('mm').magnitude
         stop_mm = self.stop_pos.to('mm').magnitude
         self._set_status(f'Scanning ({start_mm:.3f} -> {stop_mm:.3f} mm)...', state=Status.RUNNING)
@@ -195,17 +203,3 @@ class FTIRExtension(CustomExt):
             self._set_status('Stop the FTIR acquisition before closing the extension.', state=Status.WARNING)
             return False
         return True
-
-# Launch a hidden DashBoard and open the standalone FTIR Spectrometer extension window.
-def main():
-    from pymodaq.dashboard import load_dashboard_with_arguments
-    from pymodaq.utils.gui_utils.loader_utils import create_extension
-
-    app = mkQApp('FTIR')
-    win, dashboard, _ = load_dashboard_with_arguments(show_dashboard=False, load_extension=False)
-    win.mainwindow.setVisible(False)
-    win_ext, ext = create_extension(dashboard, FTIRExtension, show_extension=True)
-    sys.exit(app.exec())
-
-if __name__ == '__main__':
-    main()

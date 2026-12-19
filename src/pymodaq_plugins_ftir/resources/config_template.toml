@@ -8,9 +8,11 @@ title = 'Configuration file of the pymodaq_plugins_ftir package (TWINS Fourier t
     t_acq_s = 3.0
     nq = 10
     start_position_mm = -2.2
-    stage_min_mm = 0
-    stage_max_mm = 25
+    stage_min_mm = -20.5
+    stage_max_mm = 20.5
     calibration = 'Sellmeier'
+    stage_name = 'stage'
+    card_name = 'card'
 
 #  Hardware limits and prism geometry (hardware/twins/calculations.py) ---
 [hardware]

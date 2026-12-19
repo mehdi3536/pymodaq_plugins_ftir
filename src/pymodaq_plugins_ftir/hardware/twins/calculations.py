@@ -17,7 +17,9 @@ from pymodaq_plugins_ftir.utils import get_config
 
 # Hardware constants with units
 ALPHA = Q_(get_config('hardware', 'alpha_deg'), 'deg')
-D_MAX = Q_(get_config('hardware', 'd_max_mm'), 'mm')
+WEDGE_MAX = Q_(get_config('hardware', 'd_max_mm'), 'mm')
+STAGE_MAX = Q_(get_config('extension', 'stage_max_mm') - get_config('extension', 'stage_min_mm'), 'mm')
+D_MAX = min(WEDGE_MAX, STAGE_MAX)
 V_MAX = Q_(get_config('hardware', 'v_max_mm_s'), 'mm/s')
 FE_MAX = Q_(get_config('hardware', 'fe_max_khz'), 'kHz')
 
@@ -86,7 +88,8 @@ def spectrum_calculation(signal : np.ndarray, fe : Q_, v : Q_, lambda_min : Q_, 
 
         Returns :
         wl_nm : Quantity : wavelength axis (nm)
-        spectre : ndarray : calculated FFT spectrum amplitude"""
+        spectre : ndarray : calculated FFT spectrum amplitude
+        """
 
     # Remove DC offset and apply a Hann window
     sig = np.asarray(signal, dtype=float)
